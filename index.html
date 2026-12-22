@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Yangın algılama</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&display=swap">
+<style>
+:root{
+  --zemin:#e6eaeb; --yuzey:#f8f9f9; --murekkep:#1b2529; --ikincil:#526066; --cizgi:#c6ced1; --seri:#1f66ad;
+  --normal:#1d6a45; --uyari:#f3b52c; --alarm:#bd2020; --kopuk:#465157;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root{
+  --zemin:#1a2226; --yuzey:#232d32; --murekkep:#eaf0f1; --ikincil:#a5b2b7; --cizgi:#3c494f; --seri:#6caae8;
+  --normal:#1d6a45; --alarm:#c62828; --kopuk:#56636a; color-scheme:dark;
+}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--zemin);color:var(--murekkep);font:400 1rem/1.5 Barlow,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
+.sar{max-width:1080px;margin:0 auto;padding:0 24px}
+button{font:inherit;font-weight:500;color:inherit;background:transparent;border:1px solid currentColor;border-radius:4px;padding:6px 12px;cursor:pointer}
+button[aria-pressed=true]{background:var(--murekkep);color:var(--zemin);border-color:var(--murekkep)}
+:focus-visible{outline:3px solid var(--seri);outline-offset:2px}
+
+.ust{display:flex;justify-content:space-between;align-items:center;gap:16px;padding-block:14px}
+.ust h1{font-size:1.125rem;font-weight:600;margin:0}
+.ust button{border-color:var(--cizgi)}
+
+#demo{background:var(--yuzey);border-block:1px solid var(--cizgi);padding-block:10px}
+#demo .sar{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
+#demo p{margin:0;flex:1 1 280px}
+#demo button{border-color:var(--cizgi)}
+
+#bant{background:var(--kopuk);color:#fff;transition:background-color .2s}
+#bant[data-d=normal]{background:var(--normal)}
+#bant[data-d=uyari]{background:var(--uyari);color:#1b2529}
+#bant[data-d=alarm]{background:var(--alarm)}
+#bant .sar{padding-block:44px 40px}
+#durum{font-size:clamp(3.25rem,12vw,7.5rem);font-weight:700;line-height:.95;letter-spacing:-.025em;margin:0}
+#sebep{font-size:1.375rem;font-weight:500;line-height:1.35;margin:18px 0 0;max-width:42em}
+#gorulme{margin:4px 0 0}
+
+#hata{background:var(--yuzey);border-left:6px solid var(--alarm);padding:12px 16px;margin-top:24px}
+.bolum{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;margin:36px 0 10px}
+h2{font-size:1.375rem;font-weight:600;margin:0}
+.aralik{display:flex;gap:6px}
+.aralik button{border-color:var(--cizgi)}
+.panel{background:var(--yuzey);border:1px solid var(--cizgi)}
+.olcum{display:grid;grid-template-columns:200px 1fr;border-bottom:1px solid var(--cizgi)}
+.olcum:last-child{border-bottom:0}
+.olcum>div:first-child{padding:18px 20px}
+.olcum h3{font-size:1rem;font-weight:500;margin:0;color:var(--ikincil)}
+.deger{font-size:2.5rem;font-weight:600;line-height:1.15;margin:0}
+.deger small{font-size:1rem;font-weight:500;color:var(--ikincil)}
+.eski .deger{color:var(--ikincil)}
+.grafik{position:relative;min-width:0;padding:10px 14px 4px 0;touch-action:pan-y}
+.grafik svg{display:block;width:100%;height:140px}
+.grafik text{fill:var(--ikincil);font-size:12px}
+.izgara{stroke:var(--cizgi);stroke-width:1}
+.hat{fill:none;stroke:var(--seri);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.nokta{fill:var(--seri);stroke:var(--yuzey);stroke-width:2}
+.imlec{stroke:var(--ikincil);stroke-width:1}
+.ipucu{position:absolute;top:6px;pointer-events:none;background:var(--murekkep);color:var(--zemin);padding:3px 8px;border-radius:3px;font-size:.875rem;white-space:nowrap}
+.bos{padding:18px 20px;color:var(--ikincil);margin:0}
+details{margin-top:10px}summary{cursor:pointer;width:max-content}
+.kaydir{overflow-x:auto;margin-top:8px}
+table{width:100%;border-collapse:collapse;background:var(--yuzey)}
+th,td{text-align:left;padding:9px 20px;border-bottom:1px solid var(--cizgi)}
+td:nth-child(2){white-space:nowrap}
+tr:last-child td{border-bottom:0}
+th{font-weight:500;color:var(--ikincil)}
+.isaret{display:inline-block;width:12px;height:12px;margin-right:9px;background:var(--kopuk)}
+.isaret.normal{background:var(--normal);border-radius:50%}
+.isaret.uyari{background:var(--uyari);clip-path:polygon(50% 0,100% 100%,0 100%)}
+.isaret.alarm{background:var(--alarm)}
+footer.sar{color:var(--ikincil);padding-block:28px 40px;font-size:.9375rem}
+[hidden]{display:none!important}
+@media(max-width:640px){
+  .sar{padding-inline:16px}.olcum{grid-template-columns:1fr}.olcum>div:first-child{padding:14px 16px 0}
+  .grafik{padding-left:4px}#bant .sar{padding-block:30px 28px}th,td{padding-inline:14px}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header class="sar ust">
+  <h1>Yangın algılama</h1>
+  <button id="ses" aria-pressed="false">Alarm sesini aç</button>
+</header>
+<div id="demo" hidden><div class="sar">
+  <p><strong>Demo:</strong> bu veriler uydurma, gerçek sensörden gelmiyor.</p>
+  <button data-demo="normal">Normal</button><button data-demo="uyari">Uyarı</button>
+  <button data-demo="alarm">Alarm</button><button data-demo="kopuk">Cihazı kapat</button>
+</div></div>
+<section id="bant" aria-label="Sistem durumu"><div class="sar">
+  <div role="status"><p id="durum">Bağlanıyor</p><p id="sebep"></p></div>
+  <p id="gorulme"></p>
+</div></section>
+<main class="sar">
+  <p id="hata" role="alert" hidden></p>
+  <div class="bolum"><h2>Ölçümler</h2>
+    <div class="aralik" role="group" aria-label="Zaman aralığı">
+      <button data-saat="1" aria-pressed="true">1 saat</button><button data-saat="6" aria-pressed="false">6 saat</button><button data-saat="24" aria-pressed="false">24 saat</button>
+    </div></div>
+  <div class="panel" id="olcumler"></div>
+  <details><summary>Ölçümleri tablo olarak göster</summary><div class="kaydir"><table>
+    <thead><tr><th>Zaman</th><th>Duman</th><th>Sıcaklık</th><th>Işık</th></tr></thead><tbody id="tablo"></tbody></table></div></details>
+  <div class="bolum"><h2>Durum değişiklikleri</h2></div>
+  <div class="panel kaydir" id="kayitlar"></div>
+</main>
+<footer class="sar">Prototip izleme panelidir. Sertifikalı yangın dedektörünün yerini tutmaz.</footer>
+
+<script type="module">
+/* ===== AYARLAR ===== */
+// Firebase konsolu > Proje ayarları > Web uygulaması ekranındaki değerler.
+// apiKey boş kaldığı sürece sayfa demo modunda açılır.
+const firebaseConfig = {
+  apiKey: "AIzaSyAhhme9XMVnc7zX_0THbw2vhv7wDeHTMj0",
+  authDomain: "esp32firealarm-68e76.firebaseapp.com",
+  databaseURL: "https://esp32firealarm-68e76-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "esp32firealarm-68e76",
+  appId: "1:225476717552:web:87a7b140f24ff051760b35"
+};
+const CIHAZ = "esp32_1";
+const CEVRIMDISI_MS = 15000;   // ESP32 bu süre boyunca yazmazsa çevrimdışı sayılır
+const OLCUMLER = [
+  { alan: "duman",    ad: "Duman",    birim: "",   basamak: 0, enAz: 50 },
+  { alan: "sicaklik", ad: "Sıcaklık", birim: "°C", basamak: 1, enAz: 4 },
+  { alan: "isik",     ad: "Işık",     birim: "",   basamak: 0, enAz: 50 }
+];                              // enAz: y ekseninin en dar aralığı, gürültü büyük görünmesin diye
+/* =================== */
+
+const SDK = "https://www.gstatic.com/firebasejs/13.5.1/";
+const DURUM = { normal: "Normal", uyari: "Uyarı", alarm: "Alarm", isiniyor: "Sensör ısınıyor" };
+const $ = s => document.querySelector(s);
+const s = { anlik: null, geldi: false, gecmis: [], alarmlar: [], saat: 1, bagli: false, fark: 0, acilis: Date.now() };
+const simdi = () => Date.now() + s.fark;   // sunucu saatine göre şu an
+const sayi = (v, b) => typeof v === "number" && isFinite(v) ? v.toLocaleString("tr-TR", { minimumFractionDigits: b, maximumFractionDigits: b }) : null;
+const saatYaz = t => new Date(t).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
+const tarihYaz = t => new Date(t).toLocaleString("tr-TR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", second: "2-digit" });
+const yaz = (el, t) => { if (el.textContent !== t) el.textContent = t; };
+const el = (ad, sinif, metin) => { const e = document.createElement(ad); if (sinif) e.className = sinif; if (metin != null) e.textContent = metin; return e; };
+function sureYaz(ms) {
+  const sn = Math.max(0, Math.round(ms / 1000));
+  return sn < 60 ? sn + " saniye" : sn < 3600 ? Math.floor(sn / 60) + " dakika" : sn < 86400 ? Math.floor(sn / 3600) + " saat" : Math.floor(sn / 86400) + " gün";
+}
+
+/* ---------- Durum bandı ---------- */
+// Alarm kararını ESP32 verir; site yalnızca kararı ve verinin tazeliğini gösterir.
+function durumHesapla() {
+  const a = s.anlik;
+  if (!s.bagli) return Date.now() - s.acilis < 6000 && !s.geldi
+    ? { d: "", ad: "Bağlanıyor", sebep: "" }
+    : { d: "", ad: "Site çevrimdışı", sebep: "Bu tarayıcı buluta ulaşamıyor. Ekrandaki değerler eski olabilir." };
+  if (!s.geldi) return { d: "", ad: "Bağlanıyor", sebep: "" };
+  if (!a) return { d: "", ad: "Veri yok", sebep: "Cihaz henüz hiç veri göndermedi." };
+  const ad = Object.hasOwn(DURUM, a.durum) ? DURUM[a.durum] : null;
+  if (!(simdi() - a.sonGorulme <= CEVRIMDISI_MS))
+    return a.durum === "alarm"
+      ? { d: "alarm", ad: "Alarm", sebep: "Cihaz alarm verdikten sonra bağlantısı koptu.", ses: true }
+      : { d: "", ad: "Çevrimdışı", sebep: `Cihazdan veri gelmiyor. Son bilinen durum: ${ad ?? "bilinmiyor"}.` };
+  if (!ad) return { d: "", ad: "Bilinmiyor", sebep: "Cihaz tanınmayan bir durum gönderdi." };
+  const son = s.alarmlar[0];
+  const varsayilan = { normal: "Duman, sıcaklık ve ışık olağan.", isiniyor: "Duman ölçümü henüz güvenilir değil.", uyari: "Cihaz olağan dışı bir değer algıladı.", alarm: "Cihaz yangın belirtisi algıladı." }[a.durum];
+  const sebep = (a.durum === "uyari" || a.durum === "alarm") && son?.seviye === a.durum && son.sebep ? son.sebep : varsayilan;
+  return { d: a.durum, ad, sebep, ses: a.durum === "alarm", taze: true };
+}
+function bantCiz() {
+  const h = durumHesapla(), a = s.anlik;
+  $("#bant").dataset.d = h.d;
+  yaz($("#durum"), h.ad); yaz($("#sebep"), h.sebep);
+  yaz($("#gorulme"), a?.sonGorulme ? `Son veri ${sureYaz(simdi() - a.sonGorulme)} önce geldi` : "");
+  document.title = h.ad + " | Yangın algılama";
+  $("#olcumler").classList.toggle("eski", !h.taze);
+  for (const o of OLCUMLER) {
+    const v = sayi(a?.[o.alan], o.basamak);
+    yaz(o.degerEl, v ?? "Veri yok"); yaz(o.birimEl, v && o.birim ? " " + o.birim : "");
+  }
+  sesAyarla(!!h.ses);
+}
+
+/* ---------- Ses ---------- */
+let ctx, zil;
+function bip() {
+  const o = ctx.createOscillator(), g = ctx.createGain(), t = ctx.currentTime;
+  o.type = "square"; o.frequency.value = 880; g.gain.setValueAtTime(.12, t); g.gain.setValueAtTime(0, t + .35);
+  o.connect(g).connect(ctx.destination); o.start(t); o.stop(t + .4);
+}
+function sesAyarla(calsin) {
+  const acik = $("#ses").getAttribute("aria-pressed") === "true";
+  if (calsin && acik && !zil) { bip(); zil = setInterval(bip, 800); }
+  if (!(calsin && acik) && zil) { clearInterval(zil); zil = null; }
+}
+$("#ses").onclick = e => {   // tarayıcılar sesi ancak kullanıcı tıklayınca açar
+  const ac = e.currentTarget.getAttribute("aria-pressed") !== "true";
+  if (ac) { ctx ??= new AudioContext(); ctx.resume(); if (!zil) bip(); }
+  e.currentTarget.setAttribute("aria-pressed", ac);
+  e.currentTarget.textContent = ac ? "Alarm sesi açık" : "Alarm sesini aç";
+  bantCiz();
+};
+
+/* ---------- Grafikler ---------- */
+const NS = "http://www.w3.org/2000/svg";
+const svgEl = (ad, oz, metin) => { const e = document.createElementNS(NS, ad); for (const k in oz) e.setAttribute(k, oz[k]); if (metin != null) e.textContent = metin; return e; };
+for (const o of OLCUMLER) {
+  const satir = el("div", "olcum"), sol = el("div"), p = el("p", "deger");
+  o.degerEl = el("span", "", "Veri yok"); o.birimEl = el("small"); p.append(o.degerEl, o.birimEl);
+  sol.append(el("h3", "", o.ad), p);
+  o.kutu = el("div", "grafik"); satir.append(sol, o.kutu); $("#olcumler").append(satir);
+  o.kutu.onpointermove = e => imlec(e.clientX - o.kutu.getBoundingClientRect().left - parseFloat(getComputedStyle(o.kutu).paddingLeft));
+  o.kutu.onpointerleave = () => imlec(null);
+}
+const H = 140, SOL = 48, SAG = 10, UST = 10, ALT = 24;
+function adimBul(aralik) { const h = aralik / 3, p = 10 ** Math.floor(Math.log10(h)); return [1, 2, 5, 10].map(k => k * p).find(k => k >= h); }
+function grafikCiz() {
+  const t1 = simdi(), t0 = t1 - s.saat * 36e5;
+  const veri = s.gecmis.filter(k => k.zaman >= t0 && k.zaman <= t1 + 5000);
+  const aralar = veri.slice(1).map((k, i) => k.zaman - veri[i].zaman).sort((a, b) => a - b);
+  const kopma = Math.max(3 * (aralar[aralar.length >> 1] ?? 0), 90000);   // uzun boşlukta çizgi kesilir
+  for (const o of OLCUMLER) {
+    const nk = veri.filter(k => Number.isFinite(k[o.alan]));
+    o.nk = nk; o.kutu.replaceChildren();
+    if (!nk.length) { o.kutu.append(el("p", "bos", "Bu aralıkta kayıt yok.")); continue; }
+    const W = Math.max(240, o.kutu.clientWidth - 18), x = t => SOL + (t - t0) / (t1 - t0) * (W - SOL - SAG);
+    let a = Infinity, b = -Infinity; for (const k of nk) { a = Math.min(a, k[o.alan]); b = Math.max(b, k[o.alan]); }
+    if (b - a < o.enAz) { const m = (a + b) / 2; if (a >= 0) a = Math.max(0, m - o.enAz / 2); else a = m - o.enAz / 2; b = a + o.enAz; }
+    const ad = adimBul(b - a); a = Math.floor(a / ad) * ad; b = Math.ceil(b / ad) * ad;
+    const y = v => H - ALT - (v - a) / (b - a) * (H - UST - ALT);
+    const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": `${o.ad}, son ${s.saat} saat` });
+    for (let v = a; v <= b + ad / 1e3; v += ad) svg.append(
+      svgEl("line", { class: "izgara", x1: SOL, x2: W - SAG, y1: y(v), y2: y(v) }),
+      svgEl("text", { x: SOL - 8, y: y(v) + 4, "text-anchor": "end" }, v.toLocaleString("tr-TR", { maximumFractionDigits: 1 })));
+    const n = W < 480 ? 2 : 4;
+    for (let i = 0; i <= n; i++) { const t = t0 + (t1 - t0) * i / n; svg.append(svgEl("text", { x: x(t), y: H - 6, "text-anchor": i === n ? "end" : i ? "middle" : "start" }, saatYaz(t))); }
+    let d = ""; nk.forEach((k, i) => d += (i && k.zaman - nk[i - 1].zaman < kopma ? "L" : "M") + x(k.zaman).toFixed(1) + " " + y(k[o.alan]).toFixed(1));
+    const son = nk.at(-1);
+    svg.append(svgEl("path", { class: "hat", d }), svgEl("circle", { class: "nokta", r: 4, cx: x(son.zaman), cy: y(son[o.alan]) }));
+    o.x = x; o.y = y; o.W = W; o.t = px => t0 + (px - SOL) / (W - SOL - SAG) * (t1 - t0);
+    o.kat = svgEl("g", {}); svg.append(o.kat); o.kutu.append(svg);
+    o.ipucu = el("div", "ipucu"); o.ipucu.hidden = true; o.kutu.append(o.ipucu);
+  }
+  const satirlar = veri.slice(-50).reverse().map(k => { const r = el("tr"); r.append(el("td", "", tarihYaz(k.zaman)), ...OLCUMLER.map(o => el("td", "", (sayi(k[o.alan], o.basamak) ?? "Yok") + (o.birim ? " " + o.birim : "")))); return r; });
+  $("#tablo").replaceChildren(...satirlar);
+}
+function imlec(px) {   // üç grafikte aynı anı birlikte gösterir
+  for (const o of OLCUMLER) {
+    if (!o.nk?.length) continue;
+    o.kat.replaceChildren(); o.ipucu.hidden = px == null; if (px == null) continue;
+    const t = o.t(px), k = o.nk.reduce((e, n) => Math.abs(n.zaman - t) < Math.abs(e.zaman - t) ? n : e), X = o.x(k.zaman);
+    o.kat.append(svgEl("line", { class: "imlec", x1: X, x2: X, y1: UST, y2: H - ALT }), svgEl("circle", { class: "nokta", r: 5, cx: X, cy: o.y(k[o.alan]) }));
+    o.ipucu.textContent = `${sayi(k[o.alan], o.basamak)}${o.birim ? " " + o.birim : ""}, saat ${saatYaz(k.zaman)}`;
+    const w = o.ipucu.offsetWidth; o.ipucu.style.left = (X + 12 + w > o.W ? X - w - 8 : X + 12) + "px";
+  }
+}
+
+/* ---------- Durum değişiklikleri ---------- */
+function kayitCiz() {
+  const k = $("#kayitlar");
+  if (!s.alarmlar.length) return k.replaceChildren(el("p", "bos", "Henüz durum değişikliği yok. Cihaz uyarı veya alarm verdiğinde burada listelenir."));
+  const t = el("table"), b = el("tbody"), bas = el("tr"), th = el("thead");
+  bas.append(...["Zaman", "Durum", "Sebep"].map(x => el("th", "", x))); th.append(bas);
+  for (const a of s.alarmlar) {
+    const bilinen = Object.hasOwn(DURUM, a.seviye), r = el("tr"), d = el("td");
+    d.append(el("span", "isaret " + (bilinen ? a.seviye : "")), bilinen ? DURUM[a.seviye] : "Bilinmiyor");
+    r.append(el("td", "", tarihYaz(a.zaman)), d, el("td", "", a.sebep ?? "")); b.append(r);
+  }
+  t.append(th, b); k.replaceChildren(t);
+}
+
+/* ---------- Firebase ---------- */
+function hataGoster(e) {
+  $("#hata").hidden = false;
+  $("#hata").textContent = /permission/i.test(e.code + e.message)
+    ? "Veritabanı okuma izni vermedi. Realtime Database kuralları bu yolun okunmasına kapalı."
+    : "Firebase bağlantısı kurulamadı: " + e.message;
+}
+let gecmisiDinle = () => {};
+async function firebaseBaslat() {
+  const [{ initializeApp }, db] = await Promise.all([import(SDK + "firebase-app.js"), import(SDK + "firebase-database.js")]);
+  const { getDatabase, ref, onValue, query, orderByChild, startAt, limitToLast } = db;
+  const v = getDatabase(initializeApp(firebaseConfig)), yol = "cihazlar/" + CIHAZ;
+  const liste = snap => { const d = []; snap.forEach(c => { d.push(c.val()); }); return d; };
+  onValue(ref(v, ".info/connected"), n => { s.bagli = n.val() === true; bantCiz(); });
+  onValue(ref(v, ".info/serverTimeOffset"), n => { s.fark = n.val() || 0; });
+  onValue(ref(v, yol + "/anlik"), n => { s.anlik = n.val(); s.geldi = true; bantCiz(); }, hataGoster);
+  onValue(query(ref(v, yol + "/alarmlar"), orderByChild("zaman"), limitToLast(20)), n => { s.alarmlar = liste(n).reverse(); kayitCiz(); bantCiz(); }, hataGoster);
+  let birak;
+  gecmisiDinle = () => { birak?.(); birak = onValue(query(ref(v, yol + "/gecmis"), orderByChild("zaman"), startAt(simdi() - s.saat * 36e5)), n => { s.gecmis = liste(n); grafikCiz(); }, hataGoster); };
+  gecmisiDinle();
+}
+
+/* ---------- Demo ---------- */
+function demoBaslat() {
+  $("#demo").hidden = false; s.bagli = s.geldi = true;
+  let mod = "normal", d = { duman: 210, sicaklik: 23, isik: 320 };
+  const hedef = { normal: [210, 23, 320], uyari: [620, 25, 330], alarm: [1450, 58, 1200] }, r = g => (Math.random() - .5) * g;
+  const sebep = { normal: "Değerler olağana döndü", uyari: "Duman eşiği aşıldı", alarm: "Duman ve hızlı sıcaklık artışı" };
+  const now = Date.now();
+  for (let i = 1440; i > 0; i--) s.gecmis.push({ zaman: now - i * 6e4, duman: 210 + r(24) + 15 * Math.sin(i / 90), sicaklik: 22.5 + r(.3) + 1.5 * Math.sin(i / 230), isik: 320 + r(30) + 60 * Math.sin(i / 300) });
+  const adim = kayit => {
+    if (mod === "kopuk") return;
+    const h = hedef[mod]; d.duman += (h[0] - d.duman) * .4 + r(16); d.sicaklik += (h[1] - d.sicaklik) * .25 + r(.2); d.isik += (h[2] - d.isik) * .5 + r(20);
+    s.anlik = { ...d, durum: mod, sonGorulme: Date.now() };
+    if (kayit) { s.gecmis.push({ ...d, zaman: Date.now() }); grafikCiz(); }
+    bantCiz();
+  };
+  document.querySelectorAll("[data-demo]").forEach(b => b.onclick = () => {
+    const y = b.dataset.demo; if (y === mod) return;
+    if (y === "kopuk") { mod = y; s.anlik.sonGorulme = Date.now() - CEVRIMDISI_MS - 1000; return bantCiz(); }
+    if (y !== s.anlik.durum) s.alarmlar.unshift({ zaman: Date.now(), seviye: y, sebep: sebep[y] });
+    mod = y; kayitCiz(); adim(true);
+  });
+  adim(true); setInterval(() => adim(true), 2000);
+}
+
+document.querySelectorAll("[data-saat]").forEach(b => b.onclick = () => {
+  s.saat = +b.dataset.saat;
+  document.querySelectorAll("[data-saat]").forEach(x => x.setAttribute("aria-pressed", x === b));
+  grafikCiz(); gecmisiDinle();
+});
+addEventListener("resize", grafikCiz);
+setInterval(bantCiz, 1000);
+setInterval(grafikCiz, 30000);
+bantCiz(); grafikCiz(); kayitCiz();
+if (firebaseConfig.apiKey) firebaseBaslat().catch(hataGoster); else demoBaslat();
+</script>
+</body>
+</html>
